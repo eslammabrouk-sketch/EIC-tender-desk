@@ -1,0 +1,1267 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>مكتب مناقصات EIC Egypt | Tender Desk</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Font: Cairo -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <!-- React & Babel Standalone -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <style>
+    body {
+      font-family: 'Cairo', system-ui, -apple-system, sans-serif;
+      background-color: #F6FAF7;
+      color: #14261B;
+    }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #EEF5F0;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #C4D9CB;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #9DBFA8;
+    }
+  </style>
+</head>
+<body class="bg-[#F6FAF7] text-[#14261B]">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useEffect, useMemo, useState, useRef } = React;
+
+    // Simple Lucide icon wrapper for standalone HTML
+    function LucideIcon({ name, className = "w-4 h-4" }) {
+      const ref = useRef(null);
+      useEffect(() => {
+        if (!ref.current || !window.lucide) return;
+        ref.current.innerHTML = '';
+        const iconNode = document.createElement('i');
+        iconNode.setAttribute('data-lucide', name);
+        if (className) iconNode.setAttribute('class', className);
+        ref.current.appendChild(iconNode);
+        window.lucide.createIcons({ root: ref.current });
+      }, [name, className]);
+      return <span ref={ref} className="inline-flex items-center justify-center shrink-0"></span>;
+    }
+
+    // قطاعات الشركة الرسمية (EIC Egypt)
+    const SECTORS = [
+      {
+        id: 'standby',
+        label: 'Stand-by (مستورد / Ultracell)',
+        shortLabel: 'Stand-by',
+        color: '#1F8A3B',
+        pillClass: 'bg-[#E8F6EC] text-[#145A27] border-[#BFE3C9]'
+      },
+      {
+        id: 'motive',
+        label: 'Motive / Traction (مستورد)',
+        shortLabel: 'Motive',
+        color: '#259B43',
+        pillClass: 'bg-[#EEF8F1] text-[#17662C] border-[#CBE8D3]'
+      },
+      {
+        id: 'starters',
+        label: 'Starters (تصنيع محلي)',
+        shortLabel: 'Starters',
+        color: '#0F6B2D',
+        pillClass: 'bg-[#DFF2E5] text-[#0E4D22] border-[#A9D7B7]'
+      },
+      {
+        id: 'forklifts',
+        label: 'Forklifts & Handling',
+        shortLabel: 'Forklifts',
+        color: '#3A7D44',
+        pillClass: 'bg-[#F1F7F3] text-[#244A31] border-[#D0E2D6]'
+      }
+    ];
+
+    const STAGES = [
+      { id: 'radar', labelAr: 'رصد Bidbook / البوابة', labelEn: 'Radar / Portal' },
+      { id: 'booklet', labelAr: 'شراء الكراسة', labelEn: 'Booklet' },
+      { id: 'pricing', labelAr: 'تسعير ومظروف فني', labelEn: 'Pricing & Tech' },
+      { id: 'submitted', labelAr: 'تقديم وفتح مظاريف', labelEn: 'Submitted' },
+      { id: 'followup', labelAr: 'متابعة النتيجة / تأمين', labelEn: 'Follow-up / Bond' }
+    ];
+
+    const SOURCES = [
+      {
+        id: 'portal',
+        labelAr: 'البوابة العامة',
+        labelEn: 'Public Portal',
+        badgeClass: 'bg-[#E6F5EA] text-[#145A27] border-[#B8DEC2]'
+      },
+      {
+        id: 'bidbook',
+        labelAr: 'Bidbook',
+        labelEn: 'Bidbook',
+        badgeClass: 'bg-[#EEF8F1] text-[#17662C] border-[#CBE8D3]'
+      },
+      {
+        id: 'email',
+        labelAr: 'إيميل مباشر',
+        labelEn: 'Direct Email',
+        badgeClass: 'bg-[#F2F7F4] text-[#1E3326] border-[#D5E3DA]'
+      },
+      {
+        id: 'manual',
+        labelAr: 'إدخال يدوي',
+        labelEn: 'Manual Entry',
+        badgeClass: 'bg-white text-[#284232] border-[#D4E6DA]'
+      }
+    ];
+
+    const SOURCE_KEYWORDS = [
+      { id: 'standby', label: 'Stand-by / UPS / Ultracell', query: 'VRLA AGM Gel UPS telecom battery' },
+      { id: 'motive', label: 'Motive / Traction', query: 'traction battery industrial charger' },
+      { id: 'forklifts', label: 'Forklifts & Handling', query: 'forklift reach truck pallet jack' },
+      { id: 'starters', label: 'Starters (محلي)', query: 'automotive starter battery local' }
+    ];
+
+    const DEMO_SOURCE_RESULTS = [
+      {
+        id: 'SRC-101',
+        source: 'portal',
+        sector: 'standby',
+        entity: 'الشركة المصرية للاتصالات (WE)',
+        tenderNo: 'مناقصة عامة 51/2026',
+        title: 'توريد بطاريات VRLA 12V-200Ah للسنترالات (مطابقة Ultracell / بدائل)',
+        inquiryDate: '2027-01-09',
+        openingDate: '2027-01-21',
+        bond: '165,000 ج.م',
+        note: 'تم رصدها بكلمات Stand-by / UPS — مراجعة شهادة التفويض.'
+      },
+      {
+        id: 'SRC-102',
+        source: 'bidbook',
+        sector: 'forklifts',
+        entity: 'ميناء دمياط',
+        tenderNo: 'ممارسة 12/2026',
+        title: 'توريد 3 رافعات شوكية كهربائية 2.5 طن + إطارات صب',
+        inquiryDate: '2027-01-06',
+        openingDate: '2027-01-18',
+        bond: '190,000 ج.م',
+        note: 'تنبيه Bidbook: مطابقة ارتفاع الصاري والمنشأ المستورد.'
+      },
+      {
+        id: 'SRC-103',
+        source: 'portal',
+        sector: 'starters',
+        entity: 'هيئة النقل العام - إقليم الدلتا',
+        tenderNo: 'مناقصة 8/2026',
+        title: 'توريد 800 بطارية سيارات وأتوبيسات 12V-180Ah',
+        inquiryDate: '2027-01-05',
+        openingDate: '2027-01-15',
+        bond: '130,000 ج.م',
+        note: 'أفضلية المنتج المحلي 15% وشهادة المكون المحلي.'
+      },
+      {
+        id: 'SRC-104',
+        source: 'email',
+        sector: 'motive',
+        entity: 'شركة أدوية كبرى - العاشر من رمضان',
+        tenderNo: 'RFQ-409',
+        title: 'توريد 12 بطارية جر 48V-500Ah مع شواحن ذكية',
+        inquiryDate: '2027-01-07',
+        openingDate: '2027-01-17',
+        bond: '75,000 ج.م',
+        note: 'واردة عبر إيميل الموردين/العملاء.'
+      }
+    ];
+
+    const INITIAL_TENDERS = [
+      {
+        id: 'EIC-2026-01',
+        entity: 'الشركة المصرية لنقل الكهرباء - القاهرة',
+        title: 'توريد بطاريات VRLA AGM 12V-150Ah وشواحن لغرف التحكم',
+        tenderNo: 'مناقصة 24/2026',
+        sector: 'standby',
+        source: 'portal',
+        stage: 'pricing',
+        inquiryDate: '2027-01-05',
+        openingDate: '2027-01-14',
+        bond: '85,000 ج.م',
+        note: 'مراجعة شهادة الوكالة/التفويض وعمر Eurobat 10-12 سنة.'
+      },
+      {
+        id: 'EIC-2026-02',
+        entity: 'هيئة النقل العام بالقاهرة',
+        title: 'توريد 650 بطارية سيارات ونقل 12V-200Ah',
+        tenderNo: 'ممارسة 9/2026',
+        sector: 'starters',
+        source: 'bidbook',
+        stage: 'booklet',
+        inquiryDate: '2027-01-04',
+        openingDate: '2027-01-11',
+        bond: '120,000 ج.م',
+        note: 'تفعيل أفضلية المنتج المحلي 15% وإرفاق شهادة المكون المحلي.'
+      },
+      {
+        id: 'EIC-2026-03',
+        entity: 'شركة الإسكندرية لتداول الحاويات',
+        title: 'توريد 4 رافعات شوكية كهربائية 3 طن Triplex',
+        tenderNo: 'مناقصة 18/2026',
+        sector: 'forklifts',
+        source: 'email',
+        stage: 'submitted',
+        inquiryDate: '2026-12-15',
+        openingDate: '2026-12-28',
+        bond: '210,000 ج.م',
+        note: 'تم فتح المظاريف الفنية؛ متابعة البت واسترداد التأمين عند الحاجة.'
+      },
+      {
+        id: 'EIC-2026-04',
+        entity: 'الشركة القابضة للأدوية',
+        title: 'توريد 18 بطارية جر 48V-625Ah مع الشواحن',
+        tenderNo: 'محدودة 7/2026',
+        sector: 'motive',
+        source: 'manual',
+        stage: 'radar',
+        inquiryDate: '2027-01-08',
+        openingDate: '2027-01-19',
+        bond: '60,000 ج.م',
+        note: 'إشعار وارد من Bidbook؛ مطابقة أبعاد الصندوق والفولت.'
+      }
+    ];
+
+    const INITIAL_REMINDERS = [
+      {
+        id: 'REM-1',
+        title: 'مراجعة استفسارات الشركة المصرية لنقل الكهرباء (قبل الجلسة بيومين)',
+        date: '2027-01-03',
+        stageTag: 'استفسارات',
+        source: 'portal',
+        done: false
+      },
+      {
+        id: 'REM-2',
+        title: 'تجهيز شهادة المكون المحلي لهيئة النقل العام (قبل الفتح بـ 3 أيام)',
+        date: '2027-01-08',
+        stageTag: 'فتح مظاريف',
+        source: 'bidbook',
+        done: false
+      },
+      {
+        id: 'REM-3',
+        title: 'متابعة نتيجة البت واسترداد التأمين - الإسكندرية لتداول الحاويات',
+        date: '2027-01-04',
+        stageTag: 'متابعة نتيجة',
+        source: 'email',
+        done: false
+      }
+    ];
+
+    const SAMPLE_RFP_TEXT = `الجهة الطارحة: الهيئة القومية لسكك حديد مصر
+رقم العملية: مناقصة عامة رقم 33/2026
+الموضوع: توريد بطاريات VRLA AGM 12V-150Ah لأنظمة UPS وغرف التحكم + توريد رافعتين شوكيتين كهرباء 3 طن.
+التأمين الابتدائي: 140,000 ج.م
+جلسة الاستفسارات: 2027-01-10
+فتح المظاريف الفنية: 2027-01-22
+الاشتراطات: تقديم شهادة وكالة أو تفويض من المصنع وشهادات ISO / CE / Eurobat 10-12 سنة.`;
+
+    const EIC_SYSTEM_INSTRUCTION = `أنت المساعد التنفيذي ومدير مكتب المناقصات لإسلام مبروك (Tender Specialist) في شركة EIC Egypt (eic-egypt.com).
+قطاعات الشركة:
+1. Stand-by (مستورد): بطاريات UPS، الاتصالات، الطاقة الشمسية، إنذار الحريق، المستشفيات (أنواع متعددة ومن ضمنها وكالتنا الحصرية لـ Ultracell بجانب ماركات عالمية أخرى).
+2. Motive / Traction (مستورد): بطاريات الجر الصناعية للأوناش الشوكية والشواحن.
+3. Starters (تصنيع محلي): بطاريات السيارات والنقل والمعدات — مع تفعيل أفضلية المنتج المحلي 15% وشهادة المكون المحلي في المناقصات الحكومية.
+4. Forklifts & Handling (مستورد): توريد وصيانة وقطع غيار وإطارات الرافعات الشوكية ومعدات المناولة.
+كن عملياً ومباشراً ومختصراً، وراعِ التفرقة بين المستورد والمحلي واشتراطات الوكالة وخطابات الضمان.`;
+
+    const GEMINI_MODEL = 'gemini-3.5-flash-lite';
+
+    function offsetDate(dateStr, days) {
+      try {
+        const base = dateStr ? new Date(`${dateStr}T00:00:00`) : new Date();
+        if (Number.isNaN(base.getTime())) return dateStr || '2027-01-15';
+        base.setDate(base.getDate() + days);
+        return base.toISOString().slice(0, 10);
+      } catch {
+        return dateStr || '2027-01-15';
+      }
+    }
+
+    function googleCalendarHref(title, dateStr) {
+      const cleanDate = (dateStr || '2027-01-15').replace(/-/g, '');
+      const params = new URLSearchParams({
+        action: 'TEMPLATE',
+        text: title || 'موعد مناقصة - EIC Egypt',
+        dates: `${cleanDate}/${cleanDate}`,
+        details: 'تمت الإضافة من مكتب مناقصات EIC Egypt'
+      });
+      return `https://calendar.google.com/calendar/render?${params.toString()}`;
+    }
+
+    function EicLogoMark({ customLogo, onUpload, onResetLogo, isEn }) {
+      return (
+        <div className="flex items-center gap-4 select-none shrink-0">
+          <div className="relative flex items-center" dir="ltr">
+            {customLogo ? (
+              <img
+                src={customLogo}
+                alt="EIC Egypt Logo"
+                className="h-14 sm:h-16 w-auto max-w-[210px] object-contain mix-blend-multiply drop-shadow-[0_4px_12px_rgba(20,90,39,0.12)] transition-transform duration-200 hover:scale-[1.02]"
+              />
+            ) : (
+              <svg
+                viewBox="0 0 238 112"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+                aria-label="EIC Egypt Logo"
+                dir="ltr"
+                style={{ direction: 'ltr' }}
+                className="h-14 sm:h-16 w-auto drop-shadow-[0_4px_10px_rgba(20,90,39,0.10)]"
+              >
+                <text x="6" y="20" fill="#1E8B38" fontSize="11.5" fontWeight="500" fontFamily="Arial, Helvetica, sans-serif" textAnchor="start">
+                  SINCE 1959
+                </text>
+                <rect x="89.5" y="4" width="7" height="18" fill="#15772E" />
+                <rect x="84" y="9.5" width="18" height="7" fill="#15772E" />
+                <rect x="6" y="26" width="18" height="68" fill="#1FA13A" />
+                <rect x="32" y="26" width="18" height="68" fill="#1B9336" />
+                <rect x="58" y="26" width="18" height="68" fill="#178532" />
+                <rect x="84" y="26" width="18" height="68" fill="#15772E" />
+                <text x="6" y="106" fill="#1E8B38" fontSize="8.8" fontWeight="500" fontFamily="Arial, Helvetica, sans-serif" textAnchor="start" textLength="96" lengthAdjust="spacing">
+                  Leading Green, Living Clean
+                </text>
+                <rect x="114" y="26" width="13" height="40" fill="#146929" />
+                <rect x="114" y="26" width="42" height="10" fill="#146929" />
+                <rect x="114" y="41" width="34" height="9.5" fill="#146929" />
+                <rect x="114" y="56" width="42" height="10" fill="#146929" />
+                <rect x="166" y="26" width="13" height="40" fill="#146929" />
+                <path d="M 224.8 36.8 A 15 15 0 1 0 224.8 55.2" fill="none" stroke="#146929" strokeWidth="10.5" strokeLinecap="butt" />
+                <text x="114" y="94" fill="#146929" fontSize="29" fontWeight="900" fontFamily="Arial, Helvetica, sans-serif" textAnchor="start" textLength="116" lengthAdjust="spacingAndGlyphs">
+                  EGYPT
+                </text>
+              </svg>
+            )}
+          </div>
+
+          <div className="hidden sm:flex flex-col justify-center gap-0.5 border-s border-[#DCEBE1] ps-3.5">
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-black text-[#14261B] tracking-tight leading-none">
+                {isEn ? 'EIC Tender Desk' : 'مكتب مناقصات EIC'}
+              </span>
+              <label
+                title={isEn ? 'Upload logo image' : 'رفع صورة اللوجو'}
+                className="cursor-pointer text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EEF8F1] text-[#17662C] border border-[#CBE8D3] hover:bg-[#DFF2E5] transition"
+              >
+                {isEn ? 'Upload' : 'تغيير'}
+                <input type="file" accept="image/*" onChange={onUpload} className="hidden" />
+              </label>
+              {customLogo && (
+                <button
+                  type="button"
+                  onClick={onResetLogo}
+                  title={isEn ? 'Reset default vector logo' : 'العودة للشعار الافتراضي'}
+                  className="text-[10px] font-bold px-1.5 py-0.5 rounded-full text-[#5A7564] hover:text-red-600 hover:bg-red-50 transition"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+            <div className="text-[11px] font-semibold text-[#4C6656] leading-tight">
+              {isEn ? 'Eslam Mabrouk • Tender Specialist' : 'إسلام مبروك • أخصائي مناقصات (Tender Specialist)'}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    function App() {
+      const [lang, setLang] = useState(() => localStorage.getItem('eic_lang') || 'ar');
+      const [workspace, setWorkspace] = useState('radar');
+      const [searchQuery, setSearchQuery] = useState('');
+      const [sectorFilter, setSectorFilter] = useState('all');
+      const [sourceFilter, setSourceFilter] = useState('all');
+
+      const [apiKey, setApiKey] = useState(() => localStorage.getItem('eic_api_key') || '');
+      const [webhookUrl, setWebhookUrl] = useState(() => localStorage.getItem('eic_webhook_url') || '');
+      const [webhookTestStatus, setWebhookTestStatus] = useState(null);
+      const [testingWebhook, setTestingWebhook] = useState(false);
+      const [customLogo, setCustomLogo] = useState(() => localStorage.getItem('eic_logo_img') || '');
+      const [settingsOpen, setSettingsOpen] = useState(false);
+      const [alertsDrawerOpen, setAlertsDrawerOpen] = useState(false);
+      const [addModalOpen, setAddModalOpen] = useState(false);
+      const [syncingId, setSyncingId] = useState(null);
+      const [sourceQuery, setSourceQuery] = useState('');
+      const [selectedSourceScope, setSelectedSourceScope] = useState('all');
+      const [sourceResults, setSourceResults] = useState(DEMO_SOURCE_RESULTS);
+      const [sourceSearching, setSourceSearching] = useState(false);
+      const [importedIds, setImportedIds] = useState({});
+
+      const [tenders, setTenders] = useState(() => {
+        try {
+          const saved = JSON.parse(localStorage.getItem('eic_tenders_fresh') || 'null');
+          if (!Array.isArray(saved) || saved.length === 0) return INITIAL_TENDERS;
+          return saved.map(item => ({ source: 'manual', ...item }));
+        } catch {
+          return INITIAL_TENDERS;
+        }
+      });
+
+      const [reminders, setReminders] = useState(() => {
+        try {
+          const saved = JSON.parse(localStorage.getItem('eic_reminders_fresh') || 'null');
+          return Array.isArray(saved) && saved.length ? saved : INITIAL_REMINDERS;
+        } catch {
+          return INITIAL_REMINDERS;
+        }
+      });
+
+      const [toast, setToast] = useState(null);
+
+      const [draftTender, setDraftTender] = useState({
+        entity: '',
+        title: '',
+        tenderNo: '',
+        sector: 'standby',
+        source: 'portal',
+        stage: 'radar',
+        inquiryDate: '',
+        openingDate: '',
+        bond: '',
+        note: ''
+      });
+
+      const [rfpText, setRfpText] = useState('');
+      const [rfpFileName, setRfpFileName] = useState('');
+      const [rfpSource, setRfpSource] = useState('bidbook');
+      const [rfpLoading, setRfpLoading] = useState(false);
+      const [rfpAnalysis, setRfpAnalysis] = useState(null);
+      const [rfpSaved, setRfpSaved] = useState(false);
+
+      const [emailInput, setEmailInput] = useState('');
+      const [emailType, setEmailType] = useState('rfq');
+      const [emailLang, setEmailLang] = useState('ar');
+      const [emailOutput, setEmailOutput] = useState('');
+      const [emailLoading, setEmailLoading] = useState(false);
+
+      const [chatInput, setChatInput] = useState('');
+      const [chatLoading, setChatLoading] = useState(false);
+      const [chatMessages, setChatMessages] = useState([
+        {
+          role: 'assistant',
+          text: 'أهلاً إسلام. أنا مساعدك المتخصص في مناقصات EIC Egypt (Stand-by ووكالة Ultracell، Motive، Starters تصنيع محلي، وForklifts). اكتب تفاصيل مناقصة أو اسأل عن الاستفسارات والمواعيد.'
+        }
+      ]);
+
+      const isEn = lang === 'en';
+
+      const showToast = (msg) => {
+        setToast(msg);
+        setTimeout(() => {
+          setToast(prev => (prev === msg ? null : prev));
+        }, 4200);
+      };
+
+      useEffect(() => {
+        document.documentElement.dir = isEn ? 'ltr' : 'rtl';
+        document.documentElement.lang = isEn ? 'en' : 'ar';
+        try { localStorage.setItem('eic_lang', lang); } catch {}
+      }, [lang, isEn]);
+
+      useEffect(() => {
+        try { localStorage.setItem('eic_tenders_fresh', JSON.stringify(tenders)); } catch {}
+      }, [tenders]);
+
+      useEffect(() => {
+        try { localStorage.setItem('eic_reminders_fresh', JSON.stringify(reminders)); } catch {}
+      }, [reminders]);
+
+      const handleLogoUpload = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const dataUrl = String(reader.result || '');
+          setCustomLogo(dataUrl);
+          try { localStorage.setItem('eic_logo_img', dataUrl); } catch {}
+          showToast(isEn ? 'Company logo updated' : 'تم تحديث شعار الشركة');
+        };
+        reader.readAsDataURL(file);
+      };
+
+      const handleResetLogo = () => {
+        setCustomLogo('');
+        try { localStorage.removeItem('eic_logo_img'); } catch {}
+        showToast(isEn ? 'Default logo restored' : 'تمت استعادة الشعار الافتراضي');
+      };
+
+      const postToWebhookSafe = async (rawUrl, payload) => {
+        const targetUrl = rawUrl.trim();
+        let res;
+        try {
+          res = await fetch(targetUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+            body: JSON.stringify(payload)
+          });
+        } catch {
+          await fetch(targetUrl, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+            body: JSON.stringify(payload)
+          });
+          return { opaque: true };
+        }
+        if (res.status === 404) {
+          throw new Error(
+            targetUrl.includes('webhook-test')
+              ? (isEn ? '404: Click "Listen for test event" in n8n first.' : 'خطأ 404: اضغط "Listen for test event" داخل n8n أولاً.')
+              : (isEn ? '404: Activate/Publish workflow in n8n.' : 'خطأ 404: تأكد من تفعيل Active / Publish داخل n8n.')
+          );
+        }
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return { opaque: false };
+      };
+
+      const handleTestWebhook = async () => {
+        if (!webhookUrl.trim()) {
+          setWebhookTestStatus({ ok: false, msg: isEn ? 'Paste the n8n Webhook URL first.' : 'الصق رابط الـ Webhook من n8n أولاً.' });
+          return;
+        }
+        setTestingWebhook(true);
+        setWebhookTestStatus(null);
+        try {
+          const result = await postToWebhookSafe(webhookUrl, {
+            action: 'test_connection',
+            specialist: 'Eslam Mabrouk',
+            company: 'EIC Egypt',
+            tender: {
+              id: 'TEST-01',
+              entity: 'اختبار ربط مكتب مناقصات EIC',
+              tenderNo: 'TEST/2026',
+              title: 'رسالة اختبار اتصال من التطبيق الدائم إلى n8n',
+              sector: 'standby',
+              source: 'manual',
+              stage: 'radar',
+              openingDate: '2027-01-15',
+              bond: '0 ج.م'
+            }
+          });
+          setWebhookTestStatus({
+            ok: true,
+            msg: result.opaque
+              ? (isEn ? 'Request sent! Check n8n Executions tab.' : 'تم إرسال الطلب إلى n8n — راجع تبويب Executions للتأكد!')
+              : (isEn ? 'Connected successfully!' : 'تم الاتصال بنجاح! استلم n8n بيانات الاختبار فوراً.')
+          });
+        } catch (err) {
+          setWebhookTestStatus({ ok: false, msg: err.message || (isEn ? 'Connection failed' : 'تعذر الاتصال بالـ Webhook') });
+        } finally {
+          setTestingWebhook(false);
+        }
+      };
+
+      const handleSaveApiKey = (e) => {
+        e.preventDefault();
+        try {
+          if (apiKey.trim()) localStorage.setItem('eic_api_key', apiKey.trim());
+          else localStorage.removeItem('eic_api_key');
+          if (webhookUrl.trim()) localStorage.setItem('eic_webhook_url', webhookUrl.trim());
+          else localStorage.removeItem('eic_webhook_url');
+        } catch {}
+        setSettingsOpen(false);
+        showToast(isEn ? 'Settings saved' : 'تم حفظ إعدادات Gemini والربط الخارجي');
+      };
+
+      const handleSyncTenderToWebhook = async (tender) => {
+        if (!webhookUrl.trim()) {
+          setSettingsOpen(true);
+          showToast(isEn ? 'Add Webhook URL first' : 'أضف رابط Webhook (n8n) في الإعدادات أولاً');
+          return;
+        }
+        setSyncingId(tender.id);
+        try {
+          await postToWebhookSafe(webhookUrl, { action: 'sync_tender', specialist: 'Eslam Mabrouk', company: 'EIC Egypt', tender });
+          showToast(isEn ? `Synced ${tender.tenderNo}` : `تمت مزامنة ${tender.tenderNo} مع n8n بنجاح!`);
+        } catch (err) {
+          showToast(err.message || (isEn ? 'Sync failed' : 'تعذر الاتصال بالـ Webhook'));
+        } finally {
+          setSyncingId(null);
+        }
+      };
+
+      const scheduleThreeStageReminders = (entity, sector, inquiryDate, openingDate, bond, source = 'manual') => {
+        const baseInquiry = inquiryDate || '2027-01-12';
+        const baseOpening = openingDate || '2027-01-22';
+        const created = [
+          {
+            id: `REM-${Date.now()}-1`,
+            title: `مراجعة استفسارات ${entity} (قبل الجلسة بيومين)`,
+            date: offsetDate(baseInquiry, -2),
+            stageTag: 'استفسارات',
+            source,
+            done: false
+          },
+          {
+            id: `REM-${Date.now()}-2`,
+            title: sector === 'starters'
+              ? `تجهيز شهادة المكون المحلي وتأمين ${bond || ''} لـ ${entity}`
+              : `مراجعة وكالة/تفويض المصنع وتأمين ${bond || ''} لـ ${entity}`,
+            date: offsetDate(baseOpening, -3),
+            stageTag: 'فتح مظاريف',
+            source,
+            done: false
+          },
+          {
+            id: `REM-${Date.now()}-3`,
+            title: `متابعة نتيجة البت واسترداد التأمين الابتدائي - ${entity}`,
+            date: offsetDate(baseOpening, 7),
+            stageTag: 'متابعة نتيجة',
+            source,
+            done: false
+          }
+        ];
+        setReminders(prev => [...created, ...prev]);
+        return created.length;
+      };
+
+      const handleCreateTender = (e) => {
+        e.preventDefault();
+        if (!draftTender.entity.trim() || !draftTender.title.trim()) return;
+        const created = {
+          id: `EIC-${Math.floor(1000 + Math.random() * 9000)}`,
+          entity: draftTender.entity.trim(),
+          title: draftTender.title.trim(),
+          tenderNo: draftTender.tenderNo.trim() || 'عملية جديدة',
+          sector: draftTender.sector,
+          source: draftTender.source || 'manual',
+          stage: draftTender.stage,
+          inquiryDate: draftTender.inquiryDate,
+          openingDate: draftTender.openingDate,
+          bond: draftTender.bond.trim() || 'غير محدد',
+          note: draftTender.note.trim()
+        };
+        setTenders(prev => [created, ...prev]);
+        const count = scheduleThreeStageReminders(created.entity, created.sector, created.inquiryDate, created.openingDate, created.bond, created.source);
+        setAddModalOpen(false);
+        setDraftTender({ entity: '', title: '', tenderNo: '', sector: 'standby', source: 'portal', stage: 'radar', inquiryDate: '', openingDate: '', bond: '', note: '' });
+        showToast(isEn ? `Tender added with ${count} reminders` : `تمت إضافة المناقصة وتوليد ${count} تنبيهات ذكية`);
+      };
+
+      const handleStageChange = (id, nextStage) => {
+        setTenders(prev => prev.map(t => (t.id === id ? { ...t, stage: nextStage } : t)));
+        showToast(isEn ? 'Stage updated' : 'تم تحديث مرحلة المناقصة');
+      };
+
+      const handleDeleteTender = (id) => {
+        setTenders(prev => prev.filter(t => t.id !== id));
+        showToast(isEn ? 'Tender removed' : 'تم حذف المناقصة');
+      };
+
+      const handleRfpUpload = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        setRfpFileName(file.name);
+        if (file.type.startsWith('text/') || file.name.endsWith('.txt')) {
+          const reader = new FileReader();
+          reader.onload = () => setRfpText(String(reader.result || ''));
+          reader.readAsText(file);
+        } else {
+          setRfpText(prev => prev || `${SAMPLE_RFP_TEXT}\n[ملف مرفق: ${file.name}]`);
+        }
+      };
+
+      const analyzeRfpWithGeminiOrFallback = async () => {
+        const sourceText = (rfpText || SAMPLE_RFP_TEXT).trim();
+        setRfpLoading(true);
+        setRfpSaved(false);
+        try {
+          if (apiKey.trim()) {
+            const response = await fetch(
+              `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey.trim())}`,
+              {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  contents: [{ parts: [{ text: `Analyze this tender RFP for EIC Egypt (sectors: standby, motive, starters, forklifts). Return ONLY JSON with keys: entity, tenderNo, title, sector, inquiryDate, openingDate, bond, docs, alert.\n\n${sourceText}` }] }]
+                })
+              }
+            );
+            if (response.ok) {
+              const data = await response.json();
+              const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+              const cleaned = raw.replace(/```json|```/g, '').trim();
+              const parsed = JSON.parse(cleaned);
+              setRfpAnalysis({
+                entity: parsed.entity || 'جهة حكومية',
+                tenderNo: parsed.tenderNo || 'مناقصة جديدة',
+                title: parsed.title || sourceText.slice(0, 90),
+                sector: SECTORS.some(s => s.id === parsed.sector) ? parsed.sector : 'standby',
+                inquiryDate: parsed.inquiryDate || '2027-01-10',
+                openingDate: parsed.openingDate || '2027-01-22',
+                bond: parsed.bond || '140,000 ج.م',
+                docs: Array.isArray(parsed.docs) ? parsed.docs : ['شهادة وكالة/تفويض', 'التأمين الابتدائي', 'سابقة أعمال'],
+                alert: parsed.alert || 'مراجعة شروط المنشأ والمطابقة الفنية.'
+              });
+              setRfpLoading(false);
+              return;
+            }
+          }
+        } catch {}
+
+        const lower = sourceText.toLowerCase();
+        let detectedSector = 'standby';
+        if (lower.includes('سيارات') || lower.includes('starter') || lower.includes('أتوبيس')) detectedSector = 'starters';
+        else if (lower.includes('رافعة') || lower.includes('شوكية') || lower.includes('كلارك') || lower.includes('forklift')) detectedSector = 'forklifts';
+        else if (lower.includes('جر') || lower.includes('traction') || lower.includes('motive')) detectedSector = 'motive';
+
+        const entityMatch = sourceText.match(/الجهة الطارحة[:\s]+([^\n]+)/);
+        const tenderNoMatch = sourceText.match(/رقم العملية[:\s]+([^\n]+)/);
+        const bondMatch = sourceText.match(/التأمين الابتدائي[:\s]+([^\n]+)/);
+        const inquiryMatch = sourceText.match(/جلسة الاستفسارات[:\s]+([0-9-]+)/);
+        const openingMatch = sourceText.match(/فتح المظاريف[^:]*[:\s]+([0-9-]+)/);
+
+        setRfpAnalysis({
+          entity: entityMatch?.[1]?.trim() || 'الهيئة القومية لسكك حديد مصر',
+          tenderNo: tenderNoMatch?.[1]?.trim() || 'مناقصة عامة 33/2026',
+          title: sourceText.split('\n').find(l => l.includes('الموضوع'))?.replace(/الموضوع[:\s]+/, '').trim() || sourceText.slice(0, 110),
+          sector: detectedSector,
+          inquiryDate: inquiryMatch?.[1]?.trim() || '2027-01-10',
+          openingDate: openingMatch?.[1]?.trim() || '2027-01-22',
+          bond: bondMatch?.[1]?.trim() || '140,000 ج.م',
+          docs: detectedSector === 'starters'
+            ? ['شهادة المكون المحلي (أفضلية 15%)', 'السجل الصناعي والتجاري', 'خطاب الضمان الابتدائي', 'سابقة أعمال']
+            : ['شهادة وكالة / تفويض مصنع (Ultracell أو البدائل المعتمدة)', 'شهادات ISO / CE / Eurobat', 'خطاب الضمان الابتدائي', 'كتالوجات فنية معتمدة'],
+          alert: detectedSector === 'starters'
+            ? 'تنبيه تصنيع محلي: تأكد من إرفاق شهادة المكون المحلي لتفعيل أفضلية المنتج المصري 15%.'
+            : 'تنبيه مستورد ووكالات: راجع اشتراط شهادة الوكالة/التفويض وتأكد من عدم توجيه المواصفة لماركة منافسة.'
+        });
+        setRfpLoading(false);
+      };
+
+      const handleSaveRfpToRadar = () => {
+        if (!rfpAnalysis || rfpSaved) return;
+        const created = {
+          id: `EIC-${Math.floor(1000 + Math.random() * 9000)}`,
+          entity: rfpAnalysis.entity,
+          title: rfpAnalysis.title,
+          tenderNo: rfpAnalysis.tenderNo,
+          sector: rfpAnalysis.sector,
+          source: rfpSource || 'bidbook',
+          stage: 'booklet',
+          inquiryDate: rfpAnalysis.inquiryDate,
+          openingDate: rfpAnalysis.openingDate,
+          bond: rfpAnalysis.bond,
+          note: rfpAnalysis.alert
+        };
+        setTenders(prev => [created, ...prev]);
+        const count = scheduleThreeStageReminders(created.entity, created.sector, created.inquiryDate, created.openingDate, created.bond, created.source);
+        setRfpSaved(true);
+        showToast(isEn ? `Saved to Radar with ${count} reminders` : `تم حفظ المناقصة في الرادار وتوليد ${count} تنبيهات`);
+      };
+
+      const runSourceSearch = (scopeOverride, queryOverride) => {
+        const scope = scopeOverride ?? selectedSourceScope;
+        const q = (queryOverride ?? sourceQuery).trim().toLowerCase();
+        setSourceSearching(true);
+        setTimeout(() => {
+          const filtered = DEMO_SOURCE_RESULTS.filter(item => {
+            const matchSector = scope === 'all' || item.sector === scope;
+            const matchQuery = !q || item.entity.toLowerCase().includes(q) || item.title.toLowerCase().includes(q) || item.note.toLowerCase().includes(q);
+            return matchSector && matchQuery;
+          });
+          setSourceResults(filtered.length ? filtered : DEMO_SOURCE_RESULTS.filter(i => scope === 'all' || i.sector === scope));
+          setSourceSearching(false);
+        }, 250);
+      };
+
+      const handleImportSourceResult = (item) => {
+        if (importedIds[item.id]) return;
+        const created = { ...item, id: `EIC-${Math.floor(1000 + Math.random() * 9000)}`, stage: 'radar' };
+        setTenders(prev => [created, ...prev]);
+        const count = scheduleThreeStageReminders(created.entity, created.sector, created.inquiryDate, created.openingDate, created.bond, created.source);
+        setImportedIds(prev => ({ ...prev, [item.id]: true }));
+        showToast(isEn ? `Imported with ${count} reminders` : `تم استيراد المناقصة للرادار وتوليد ${count} تنبيهات`);
+      };
+
+      const generateEmailDraft = async () => {
+        const ctx = emailInput.trim() || 'مناقصة بطاريات VRLA AGM 12V-150Ah';
+        setEmailLoading(true);
+        try {
+          if (apiKey.trim()) {
+            const typeDesc = emailType === 'rfq' ? 'Supplier RFQ' : emailType === 'clarification' ? 'Official Authority Technical Clarification' : 'Bank Bid Bond Issuance Request';
+            const targetLang = emailLang === 'en' ? 'Professional English' : 'Formal Arabic';
+            const res = await fetch(
+              `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey.trim())}`,
+              {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  system_instruction: { parts: [{ text: EIC_SYSTEM_INSTRUCTION }] },
+                  contents: [{ parts: [{ text: `اكتب مسودة إيميل جاهزة للإرسال (شاملة Subject ثم النص والتوقيع باسم Eslam Mabrouk - Tender Specialist, EIC Egypt).\nالنوع: ${typeDesc}\nاللغة: ${targetLang}\nالتفاصيل:\n${ctx}` }] }]
+                })
+              }
+            );
+            if (res.ok) {
+              const data = await res.json();
+              const text = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+              if (text) { setEmailOutput(text); setEmailLoading(false); return; }
+            }
+          }
+        } catch {}
+
+        setEmailOutput(
+          emailLang === 'en'
+            ? `Subject: ${emailType.toUpperCase()} — ${ctx}\n\nDear Team,\n\nRegarding ${ctx}, please share your best feedback / quotation.\n\nBest regards,\nEslam Mabrouk — Tender Specialist, EIC Egypt`
+            : `الموضوع: ${emailType === 'rfq' ? 'طلب عرض سعر (RFQ)' : emailType === 'clarification' ? 'استفسار فني' : 'خطاب ضمان ابتدائي'} — ${ctx}\n\nالسادة المعنيون،\nبالإشارة إلى ${ctx}، برجاء موافاتنا بالتفاصيل والعرض الفني والمالي.\n\nوتفضلوا بقبول فائق الاحترام،\nإسلام مبروك — أخصائي مناقصات | EIC Egypt`
+        );
+        setEmailLoading(false);
+      };
+
+      const handleChatSend = async (e) => {
+        e.preventDefault();
+        const text = chatInput.trim();
+        if (!text || chatLoading) return;
+        setChatMessages(prev => [...prev, { role: 'user', text }]);
+        setChatInput('');
+
+        if (apiKey.trim()) {
+          setChatLoading(true);
+          try {
+            const contextSummary = tenders.slice(0, 6).map(t => `- ${t.entity} | ${t.tenderNo} | ${t.sector} | فتح: ${t.openingDate || '—'}`).join('\n');
+            const res = await fetch(
+              `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey.trim())}`,
+              {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  system_instruction: { parts: [{ text: EIC_SYSTEM_INSTRUCTION }] },
+                  contents: [{ parts: [{ text: `المناقصات الحالية:\n${contextSummary}\n\nسؤال المستخدم: ${text}` }] }]
+                })
+              }
+            );
+            if (res.ok) {
+              const data = await res.json();
+              const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+              if (reply) { setChatMessages(prev => [...prev, { role: 'assistant', text: reply }]); setChatLoading(false); return; }
+            }
+          } catch {} finally { setChatLoading(false); }
+        }
+
+        setChatMessages(prev => [...prev, { role: 'assistant', text: `لديك حالياً ${tenders.length} مناقصة و${reminders.filter(r => !r.done).length} تنبيهات نشطة.` }]);
+      };
+
+      const sectorInfo = (id) => SECTORS.find(s => s.id === id) || SECTORS[0];
+      const sourceInfo = (id) => SOURCES.find(s => s.id === id) || SOURCES[3];
+      const sourceLabel = (id) => isEn ? sourceInfo(id).labelEn : sourceInfo(id).labelAr;
+
+      const visibleTenders = useMemo(() => {
+        return tenders.filter(t => {
+          const matchesSector = sectorFilter === 'all' || t.sector === sectorFilter;
+          const matchesSource = sourceFilter === 'all' || (t.source || 'manual') === sourceFilter;
+          const q = searchQuery.trim().toLowerCase();
+          const matchesSearch = !q || t.entity.toLowerCase().includes(q) || t.title.toLowerCase().includes(q) || t.tenderNo.toLowerCase().includes(q);
+          return matchesSector && matchesSource && matchesSearch;
+        });
+      }, [tenders, sectorFilter, sourceFilter, searchQuery]);
+
+      const openRemindersCount = reminders.filter(r => !r.done).length;
+
+      return (
+        <div dir={isEn ? 'ltr' : 'rtl'} className="min-h-screen bg-[#F6FAF7] text-[#14261B]">
+          {/* HEADER */}
+          <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-[#DCEBE1]">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+              <EicLogoMark customLogo={customLogo} onUpload={handleLogoUpload} onResetLogo={handleResetLogo} isEn={isEn} />
+
+              <div className="flex-1 min-w-[200px] max-w-md relative">
+                <span className={`text-[#5A7564] absolute top-1/2 -translate-y-1/2 ${isEn ? 'left-3' : 'right-3'}`}>
+                  <LucideIcon name="search" className="w-4 h-4" />
+                </span>
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={e => setSearchQuery(e.target.value)}
+                  placeholder={isEn ? 'Search tenders, entities...' : 'ابحث في المناقصات أو الجهات...'}
+                  className={`w-full rounded-xl border border-[#D4E6DA] bg-[#F6FAF7] py-2 text-xs focus:outline-none focus:border-[#1F8A3B] focus:bg-white ${isEn ? 'pl-9 pr-3' : 'pr-9 pl-3'}`}
+                />
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button type="button" onClick={() => setLang(prev => (prev === 'ar' ? 'en' : 'ar'))} className="px-3 py-2 rounded-xl bg-white border border-[#D4E6DA] hover:bg-[#EEF8F1] text-xs font-extrabold text-[#17662C]">
+                  {isEn ? 'العربية' : 'EN'}
+                </button>
+                <button type="button" onClick={() => { setWebhookTestStatus(null); setSettingsOpen(true); }} className="px-3 py-2 rounded-xl bg-white border border-[#D4E6DA] hover:bg-[#EEF8F1] text-xs font-bold text-[#17662C] flex items-center gap-1.5">
+                  <LucideIcon name="key-round" className="w-3.5 h-3.5" />
+                  <span className="hidden md:inline">{apiKey || webhookUrl ? (isEn ? 'Connected' : 'الإعدادات متصلة') : (isEn ? 'API & Webhook' : 'مفتاح Gemini والربط')}</span>
+                </button>
+                <button type="button" onClick={() => setAlertsDrawerOpen(true)} className="relative p-2 rounded-xl bg-white border border-[#D4E6DA] hover:bg-[#EEF8F1] text-[#17662C]">
+                  <LucideIcon name="bell" className="w-4 h-4" />
+                  {openRemindersCount > 0 && (
+                    <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#1F8A3B] text-white text-[10px] font-black flex items-center justify-center">
+                      {openRemindersCount}
+                    </span>
+                  )}
+                </button>
+                <button type="button" onClick={() => setAddModalOpen(true)} className="px-3.5 py-2 rounded-xl bg-[#1F8A3B] hover:bg-[#17662C] text-white text-xs font-extrabold flex items-center gap-1.5">
+                  <LucideIcon name="plus" className="w-4 h-4" />
+                  <span>{isEn ? 'New Tender' : 'مناقصة جديدة'}</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 pb-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+              <div className="inline-flex bg-[#E8F2EC] p-1 rounded-xl border border-[#D4E6DA] overflow-x-auto">
+                {[
+                  { id: 'radar', label: isEn ? 'Radar & CRM' : 'الرادار والمناقصات', icon: 'radar' },
+                  { id: 'sources', label: isEn ? 'Sources' : 'بحث في المصادر', icon: 'search' },
+                  { id: 'rfp', label: isEn ? 'RFP Analyzer' : 'محلل الكراسات', icon: 'file-search' },
+                  { id: 'emails', label: isEn ? 'Email & RFQ' : 'استوديو الإيميلات', icon: 'mail' },
+                  { id: 'reminders', label: isEn ? 'Agent & Alerts' : 'التنبيهات والمساعد', icon: 'bot' }
+                ].map(tab => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setWorkspace(tab.id)}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-extrabold flex items-center gap-1.5 whitespace-nowrap transition ${workspace === tab.id ? 'bg-[#1F8A3B] text-white shadow-xs' : 'text-[#284232] hover:bg-white/70'}`}
+                  >
+                    <LucideIcon name={tab.icon} className="w-3.5 h-3.5" />
+                    <span>{tab.label}</span>
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5 overflow-x-auto pb-0.5">
+                <button type="button" onClick={() => setSectorFilter('all')} className={`px-3 py-1 rounded-full text-[11px] font-bold border whitespace-nowrap ${sectorFilter === 'all' ? 'bg-[#17662C] text-white border-[#17662C]' : 'bg-white text-[#284232] border-[#D4E6DA]'}`}>
+                  {isEn ? `All (${tenders.length})` : `الكل (${tenders.length})`}
+                </button>
+                {SECTORS.map(sec => (
+                  <button key={sec.id} type="button" onClick={() => setSectorFilter(sec.id)} className={`px-3 py-1 rounded-full text-[11px] font-bold border flex items-center gap-1.5 whitespace-nowrap ${sectorFilter === sec.id ? 'bg-[#17662C] text-white border-[#17662C]' : 'bg-white text-[#284232] border-[#D4E6DA]'}`}>
+                    <span className="w-2 h-2 rounded-full" style={{ backgroundColor: sec.color }} />
+                    <span>{sec.shortLabel}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </header>
+
+          {/* MAIN */}
+          <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+            {workspace === 'radar' && (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div className="lg:col-span-8 space-y-4">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div className="bg-white rounded-2xl border border-[#DCEBE1] p-4">
+                      <div className="text-[11px] font-bold text-[#4C6656]">{isEn ? 'Active Tenders' : 'مناقصات نشطة'}</div>
+                      <div className="text-2xl font-black text-[#14261B] mt-1">{tenders.length}</div>
+                    </div>
+                    <div className="bg-white rounded-2xl border border-[#DCEBE1] p-4">
+                      <div className="text-[11px] font-bold text-[#4C6656]">{isEn ? 'Open Reminders' : 'تنبيهات مفتوحة'}</div>
+                      <div className="text-2xl font-black text-[#1F8A3B] mt-1">{openRemindersCount}</div>
+                    </div>
+                    <div className="bg-white rounded-2xl border border-[#DCEBE1] p-4">
+                      <div className="text-[11px] font-bold text-[#4C6656]">{isEn ? 'Local Starters' : 'محلي (Starters)'}</div>
+                      <div className="text-2xl font-black text-[#145A27] mt-1">{tenders.filter(t => t.sector === 'starters').length}</div>
+                    </div>
+                    <div className="bg-white rounded-2xl border border-[#DCEBE1] p-4">
+                      <div className="text-[11px] font-bold text-[#4C6656]">{isEn ? 'Portal / Bidbook' : 'البوابة / Bidbook'}</div>
+                      <div className="text-2xl font-black text-[#17662C] mt-1">{tenders.filter(t => t.source === 'portal' || t.source === 'bidbook').length}</div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-3">
+                    {visibleTenders.map(t => {
+                      const sec = sectorInfo(t.sector);
+                      const src = sourceInfo(t.source);
+                      return (
+                        <div key={t.id} className="bg-white rounded-2xl border border-[#DCEBE1] p-5 space-y-3">
+                          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                            <div className="space-y-1.5">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-[#F6FAF7] border border-[#DCEBE1] text-[#284232]">{t.tenderNo}</span>
+                                <span className={`text-[11px] font-extrabold px-2.5 py-0.5 rounded-md border ${src.badgeClass}`}>{sourceLabel(t.source)}</span>
+                                <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-md border ${sec.pillClass}`}>{sec.label}</span>
+                              </div>
+                              <h3 className="text-sm sm:text-base font-extrabold text-[#14261B]">{t.entity} — <span className="font-semibold text-[#3B5243]">{t.title}</span></h3>
+                              {t.note && <p className="text-xs text-[#4C6656]">{t.note}</p>}
+                            </div>
+
+                            <div className="flex items-center gap-2 shrink-0">
+                              <select value={t.stage} onChange={e => handleStageChange(t.id, e.target.value)} className="rounded-xl border border-[#D4E6DA] bg-[#F6FAF7] px-2.5 py-1.5 text-xs font-bold text-[#17662C]">
+                                {STAGES.map(st => <option key={st.id} value={st.id}>{isEn ? st.labelEn : st.labelAr}</option>)}
+                              </select>
+                              <button type="button" onClick={() => handleDeleteTender(t.id)} className="p-2 rounded-xl border border-[#E5ECE7] text-[#5A7564] hover:text-red-600 hover:bg-red-50">
+                                <LucideIcon name="trash-2" className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-[#EDF4EF] text-xs text-[#4C6656]">
+                            <div className="flex flex-wrap items-center gap-3">
+                              <span>{isEn ? 'Bond:' : 'التأمين:'} <strong className="text-[#14261B]">{t.bond || '—'}</strong></span>
+                              <span>{isEn ? 'Opening:' : 'فتح المظاريف:'} <strong className="text-[#14261B]">{t.openingDate || '—'}</strong></span>
+                            </div>
+                            <div className="flex items-center gap-3">
+                              <button type="button" onClick={() => handleSyncTenderToWebhook(t)} disabled={syncingId === t.id} className="text-[#17662C] font-bold inline-flex items-center gap-1 hover:underline">
+                                <LucideIcon name="link-2" className="w-3.5 h-3.5" />
+                                <span>{isEn ? 'Sync n8n' : 'مزامنة n8n'}</span>
+                              </button>
+                              <a href={googleCalendarHref(`${t.entity} - ${t.tenderNo}`, t.openingDate)} target="_blank" rel="noopener noreferrer" className="text-[#17662C] font-bold inline-flex items-center gap-1 hover:underline">
+                                <span>Calendar</span>
+                                <LucideIcon name="external-link" className="w-3.5 h-3.5" />
+                              </a>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="lg:col-span-4 space-y-4">
+                  <div className="bg-white rounded-2xl border border-[#DCEBE1] p-5 space-y-3">
+                    <h2 className="text-sm font-black text-[#14261B] flex items-center gap-1.5">
+                      <LucideIcon name="calendar" className="w-4 h-4 text-[#1F8A3B]" />
+                      <span>{isEn ? 'Upcoming Reminders' : 'تنبيهات المواعيد القادمة'}</span>
+                    </h2>
+                    <div className="space-y-2">
+                      {reminders.slice(0, 4).map(r => (
+                        <div key={r.id} className="p-3 rounded-xl bg-[#F6FAF7] border border-[#E3EFE7] space-y-1">
+                          <div className="text-xs font-bold text-[#14261B]">{r.title}</div>
+                          <div className="flex items-center justify-between text-[11px] text-[#4C6656]">
+                            <span>{r.date} • {r.stageTag}</span>
+                            <a href={googleCalendarHref(r.title, r.date)} target="_blank" rel="noopener noreferrer" className="text-[#17662C] font-bold">Calendar</a>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {workspace === 'sources' && (
+              <div className="bg-white rounded-2xl border border-[#DCEBE1] p-5 space-y-4">
+                <div className="flex flex-col md:flex-row gap-2.5">
+                  <input type="text" value={sourceQuery} onChange={e => setSourceQuery(e.target.value)} placeholder={isEn ? 'Search keywords...' : 'ابحث بكلمات فنية...'} className="flex-1 rounded-xl border border-[#D4E6DA] bg-[#F6FAF7] px-3.5 py-2.5 text-xs" />
+                  <button type="button" onClick={() => runSourceSearch()} className="px-5 py-2.5 rounded-xl bg-[#1F8A3B] text-white text-xs font-extrabold">{isEn ? 'Search' : 'بحث في المصادر'}</button>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {sourceResults.map(item => (
+                    <div key={item.id} className="rounded-2xl border border-[#DCEBE1] bg-[#F6FAF7] p-4 space-y-2">
+                      <div className="text-xs font-black text-[#14261B]">{item.entity} — {item.tenderNo}</div>
+                      <div className="text-xs text-[#284232]">{item.title}</div>
+                      <div className="flex items-center justify-between pt-2 border-t border-[#E3EFE7] text-[11px]">
+                        <span className="font-bold text-[#17662C]">{item.bond} • {item.openingDate}</span>
+                        <button type="button" onClick={() => handleImportSourceResult(item)} disabled={!!importedIds[item.id]} className="px-3 py-1.5 rounded-lg bg-[#1F8A3B] text-white font-extrabold disabled:opacity-50">
+                          {importedIds[item.id] ? (isEn ? 'Imported' : 'تم الاستيراد') : (isEn ? 'Import' : 'استيراد للرادار')}
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {workspace === 'rfp' && (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div className="lg:col-span-6 bg-white rounded-2xl border border-[#DCEBE1] p-5 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-base font-black text-[#14261B]">{isEn ? 'RFP Analyzer' : 'تحليل كراسة الشروط'}</h2>
+                    <label className="cursor-pointer px-3 py-1.5 rounded-xl bg-[#EEF8F1] text-[#17662C] border border-[#CBE8D3] text-xs font-bold">
+                      {isEn ? 'Upload' : 'رفع ملف'}
+                      <input type="file" accept=".pdf,.txt" onChange={handleRfpUpload} className="hidden" />
+                    </label>
+                  </div>
+                  <textarea rows={7} value={rfpText} onChange={e => setRfpText(e.target.value)} placeholder={isEn ? 'Paste tender text...' : 'الصق نص كراسة الشروط هنا...'} className="w-full rounded-xl border border-[#D4E6DA] bg-[#F6FAF7] p-3 text-xs" />
+                  <div className="flex gap-2">
+                    <button type="button" onClick={() => setRfpText(SAMPLE_RFP_TEXT)} className="px-3.5 py-2 rounded-xl bg-[#F6FAF7] border border-[#D4E6DA] text-xs font-bold text-[#17662C]">{isEn ? 'Load Sample' : 'نموذج تجريبي'}</button>
+                    <button type="button" onClick={analyzeRfpWithGeminiOrFallback} disabled={rfpLoading} className="px-4 py-2 rounded-xl bg-[#1F8A3B] text-white text-xs font-extrabold">{rfpLoading ? '...' : (isEn ? 'Analyze' : 'تحليل الكراسة')}</button>
+                  </div>
+                </div>
+                <div className="lg:col-span-6 bg-white rounded-2xl border border-[#DCEBE1] p-5 space-y-3">
+                  {rfpAnalysis ? (
+                    <>
+                      <div className="flex items-start justify-between">
+                        <div>
+                          <div className="text-xs font-bold text-[#1F8A3B]">{rfpAnalysis.tenderNo}</div>
+                          <h3 className="text-base font-black">{rfpAnalysis.entity}</h3>
+                        </div>
+                        <button type="button" onClick={handleSaveRfpToRadar} disabled={rfpSaved} className="px-3 py-1.5 rounded-xl bg-[#1F8A3B] text-white text-xs font-extrabold disabled:opacity-50">
+                          {rfpSaved ? (isEn ? 'Saved' : 'تم الحفظ') : (isEn ? 'Save' : 'إضافة للرادار')}
+                        </button>
+                      </div>
+                      <div className="p-3 rounded-xl bg-[#EEF8F1] text-xs font-bold text-[#145A27]">{rfpAnalysis.alert}</div>
+                      <ul className="list-disc list-inside text-xs space-y-1">
+                        {(rfpAnalysis.docs || []).map((d, i) => <li key={i}>{d}</li>)}
+                      </ul>
+                    </>
+                  ) : (
+                    <div className="text-xs text-[#5A7564] text-center py-12">{isEn ? 'Analysis results appear here.' : 'ستظهر نتائج التحليل هنا.'}</div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {workspace === 'emails' && (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div className="lg:col-span-5 bg-white rounded-2xl border border-[#DCEBE1] p-5 space-y-3">
+                  <h2 className="text-base font-black">{isEn ? 'Email & RFQ Studio' : 'صياغة الإيميلات'}</h2>
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    <select value={emailType} onChange={e => setEmailType(e.target.value)} className="rounded-xl border border-[#D4E6DA] px-3 py-2 font-bold">
+                      <option value="rfq">RFQ</option>
+                      <option value="clarification">{isEn ? 'Clarification' : 'استفسار فني'}</option>
+                      <option value="bond">{isEn ? 'Bid Bond' : 'خطاب ضمان'}</option>
+                    </select>
+                    <select value={emailLang} onChange={e => setEmailLang(e.target.value)} className="rounded-xl border border-[#D4E6DA] px-3 py-2 font-bold">
+                      <option value="ar">العربية</option>
+                      <option value="en">English</option>
+                    </select>
+                  </div>
+                  <textarea rows={6} value={emailInput} onChange={e => setEmailInput(e.target.value)} placeholder={isEn ? 'Details...' : 'تفاصيل المناقصة...'} className="w-full rounded-xl border border-[#D4E6DA] bg-[#F6FAF7] p-3 text-xs" />
+                  <button type="button" onClick={generateEmailDraft} disabled={emailLoading} className="w-full py-2.5 rounded-xl bg-[#1F8A3B] text-white text-xs font-extrabold">{emailLoading ? '...' : (isEn ? 'Generate' : 'توليد المسودة')}</button>
+                </div>
+                <div className="lg:col-span-7 bg-white rounded-2xl border border-[#DCEBE1] p-5 space-y-3">
+                  <div className="flex justify-between items-center">
+                    <h3 className="text-sm font-black">{isEn ? 'Draft' : 'المسودة'}</h3>
+                    <button type="button" onClick={() => { if (!emailOutput) return; navigator.clipboard?.writeText(emailOutput); showToast(isEn ? 'Copied' : 'تم النسخ'); }} className="px-3 py-1 rounded-lg bg-[#EEF8F1] text-[#17662C] text-xs font-bold">{isEn ? 'Copy' : 'نسخ'}</button>
+                  </div>
+                  <textarea rows={9} value={emailOutput} onChange={e => setEmailOutput(e.target.value)} className="w-full rounded-xl border border-[#D4E6DA] bg-[#F6FAF7] p-3 text-xs" />
+                </div>
+              </div>
+            )}
+
+            {workspace === 'reminders' && (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div className="lg:col-span-6 bg-white rounded-2xl border border-[#DCEBE1] p-5 space-y-3">
+                  <h2 className="text-base font-black">{isEn ? 'Reminders' : 'التنبيهات'}</h2>
+                  <div className="space-y-2">
+                    {reminders.map(r => (
+                      <div key={r.id} className="p-3 rounded-xl bg-[#F6FAF7] border border-[#E3EFE7] flex justify-between gap-2">
+                        <div>
+                          <div className={`text-xs font-bold ${r.done ? 'line-through text-[#6C8575]' : ''}`}>{r.title}</div>
+                          <div className="text-[11px] text-[#4C6656]">{r.date} • {r.stageTag}</div>
+                        </div>
+                        <button type="button" onClick={() => setReminders(prev => prev.map(x => x.id === r.id ? { ...x, done: !x.done } : x))} className="px-2.5 py-1 rounded-lg bg-white border border-[#D4E6DA] text-[11px] font-bold text-[#17662C]">
+                          {r.done ? (isEn ? 'Reopen' : 'إعادة') : (isEn ? 'Done' : 'تم')}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div className="lg:col-span-6 bg-white rounded-2xl border border-[#DCEBE1] p-5 flex flex-col h-[440px]">
+                  <h2 className="text-base font-black pb-2 border-b">{isEn ? 'Tender Agent' : 'المساعد الذكي'}</h2>
+                  <div className="flex-1 overflow-y-auto py-3 space-y-2">
+                    {chatMessages.map((m, i) => (
+                      <div key={i} className={`p-3 rounded-2xl text-xs max-w-[88%] ${m.role === 'user' ? 'bg-[#1F8A3B] text-white mr-auto' : 'bg-[#F6FAF7] border border-[#DCEBE1]'}`}>{m.text}</div>
+                    ))}
+                  </div>
+                  <form onSubmit={handleChatSend} className="flex gap-2 pt-2 border-t">
+                    <input type="text" value={chatInput} onChange={e => setChatInput(e.target.value)} placeholder={isEn ? 'Ask anything...' : 'اسأل المساعد...'} className="flex-1 rounded-xl border border-[#D4E6DA] px-3 py-2 text-xs" />
+                    <button type="submit" disabled={chatLoading} className="px-4 py-2 rounded-xl bg-[#1F8A3B] text-white text-xs font-extrabold">{isEn ? 'Send' : 'إرسال'}</button>
+                  </form>
+                </div>
+              </div>
+            )}
+          </main>
+
+          {/* ADD MODAL */}
+          {addModalOpen && (
+            <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+              <div className="bg-white rounded-2xl max-w-lg w-full p-6 border border-[#DCEBE1] space-y-4">
+                <div className="flex justify-between border-b pb-2">
+                  <h3 className="text-sm font-black">{isEn ? 'Add New Tender' : 'إضافة مناقصة جديدة'}</h3>
+                  <button type="button" onClick={() => setAddModalOpen(false)}>✕</button>
+                </div>
+                <form onSubmit={handleCreateTender} className="space-y-3 text-xs">
+                  <input required type="text" value={draftTender.entity} onChange={e => setDraftTender({ ...draftTender, entity: e.target.value })} placeholder={isEn ? 'Entity *' : 'الجهة الطارحة *'} className="w-full rounded-xl border border-[#D4E6DA] px-3 py-2" />
+                  <input required type="text" value={draftTender.title} onChange={e => setDraftTender({ ...draftTender, title: e.target.value })} placeholder={isEn ? 'Scope *' : 'موضوع المناقصة *'} className="w-full rounded-xl border border-[#D4E6DA] px-3 py-2" />
+                  <div className="grid grid-cols-2 gap-2">
+                    <input type="text" value={draftTender.tenderNo} onChange={e => setDraftTender({ ...draftTender, tenderNo: e.target.value })} placeholder={isEn ? 'Tender No.' : 'رقم العملية'} className="rounded-xl border border-[#D4E6DA] px-3 py-2" />
+                    <select value={draftTender.sector} onChange={e => setDraftTender({ ...draftTender, sector: e.target.value })} className="rounded-xl border border-[#D4E6DA] px-3 py-2 font-bold">
+                      {SECTORS.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
+                    </select>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input type="date" value={draftTender.openingDate} onChange={e => setDraftTender({ ...draftTender, openingDate: e.target.value })} className="rounded-xl border border-[#D4E6DA] px-3 py-2" />
+                    <input type="text" value={draftTender.bond} onChange={e => setDraftTender({ ...draftTender, bond: e.target.value })} placeholder={isEn ? 'Bond' : 'التأمين'} className="rounded-xl border border-[#D4E6DA] px-3 py-2" />
+                  </div>
+                  <div className="flex justify-end gap-2 pt-2">
+                    <button type="button" onClick={() => setAddModalOpen(false)} className="px-4 py-2 rounded-xl border font-bold">{isEn ? 'Cancel' : 'إلغاء'}</button>
+                    <button type="submit" className="px-5 py-2 rounded-xl bg-[#1F8A3B] text-white font-extrabold">{isEn ? 'Save' : 'حفظ'}</button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {/* SETTINGS MODAL */}
+          {settingsOpen && (
+            <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+              <div className="bg-white rounded-2xl max-w-md w-full p-6 border border-[#DCEBE1] space-y-4">
+                <div className="flex justify-between border-b pb-2">
+                  <h3 className="text-sm font-black">{isEn ? 'API & n8n Webhook' : 'مفتاح Gemini وربط n8n'}</h3>
+                  <button type="button" onClick={() => setSettingsOpen(false)}>✕</button>
+                </div>
+                <form onSubmit={handleSaveApiKey} className="space-y-3 text-xs">
+                  <input type="password" value={apiKey} onChange={e => setApiKey(e.target.value)} placeholder="Gemini API Key" className="w-full rounded-xl border border-[#D4E6DA] px-3 py-2.5" />
+                  <div className="flex gap-2">
+                    <input type="url" value={webhookUrl} onChange={e => setWebhookUrl(e.target.value)} placeholder="https://your-n8n.app/webhook/eic-tenders" className="flex-1 rounded-xl border border-[#D4E6DA] px-3 py-2.5" />
+                    <button type="button" onClick={handleTestWebhook} disabled={testingWebhook} className="px-3 py-2 rounded-xl bg-[#EEF8F1] text-[#17662C] border border-[#CBE8D3] font-extrabold">
+                      {testingWebhook ? '...' : (isEn ? 'Test' : 'اختبار')}
+                    </button>
+                  </div>
+                  {webhookTestStatus && (
+                    <div className={`p-2 rounded-xl text-[11px] font-bold ${webhookTestStatus.ok ? 'bg-[#EEF8F1] text-[#145A27]' : 'bg-red-50 text-red-700'}`}>
+                      {webhookTestStatus.msg}
+                    </div>
+                  )}
+                  <div className="flex justify-end gap-2 pt-1">
+                    <button type="button" onClick={() => setSettingsOpen(false)} className="px-4 py-2 rounded-xl border font-bold">{isEn ? 'Close' : 'إغلاق'}</button>
+                    <button type="submit" className="px-4 py-2 rounded-xl bg-[#1F8A3B] text-white font-extrabold">{isEn ? 'Save' : 'حفظ'}</button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {/* ALERTS DRAWER */}
+          {alertsDrawerOpen && (
+            <div className="fixed inset-0 z-50 bg-black/35 flex justify-end">
+              <div className="bg-white w-full max-w-md h-full p-5 flex flex-col gap-3 overflow-y-auto">
+                <div className="flex justify-between border-b pb-2">
+                  <h3 className="text-sm font-black">{isEn ? 'Alerts' : 'سجل التنبيهات'}</h3>
+                  <button type="button" onClick={() => setAlertsDrawerOpen(false)}>✕</button>
+                </div>
+                {reminders.map(r => (
+                  <div key={r.id} className="p-3 rounded-xl bg-[#F6FAF7] border border-[#E3EFE7]">
+                    <div className="text-xs font-bold">{r.title}</div>
+                    <div className="text-[11px] text-[#4C6656]">{r.date} • {r.stageTag}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {toast && (
+            <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-[#14261B] text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg">
+              {toast}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
